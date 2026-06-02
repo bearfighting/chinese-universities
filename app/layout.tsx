@@ -1,4 +1,5 @@
 import Navbar from "@/components/navbar";
+import HtmlLangSync from "@/components/site/html-lang-sync";
 import SiteBreadcrumbs from "@/components/site/site-breadcrumbs";
 import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
@@ -17,6 +18,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("h-full", "antialiased", "font-sans")}>
       <body className="min-h-full flex flex-col">
+        <HtmlLangSync />
         <Navbar />
         <SiteBreadcrumbs />
         {children}

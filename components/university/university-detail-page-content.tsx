@@ -1,18 +1,14 @@
 import UniversityDetailPreview from "@/components/university/university-detail-preview";
+import type { Locale } from "@/lib/i18n/config";
 import type { UniversityDetailPageData } from "@/lib/universities/get-university-detail-page-data";
 
-type Props = UniversityDetailPageData;
+type Props = UniversityDetailPageData & {
+  locale: Locale;
+};
 
 export default function UniversityDetailPageContent({
-  university,
-  rankings,
-  classifications,
+  hero,
+  locale,
 }: Props) {
-  return (
-    <UniversityDetailPreview
-      university={university}
-      rankings={rankings}
-      classifications={classifications}
-    />
-  );
+  return <UniversityDetailPreview hero={hero} locale={locale} />;
 }

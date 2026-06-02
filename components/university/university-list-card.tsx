@@ -13,7 +13,7 @@ export type UniversityListItem = {
   chineseName: string;
   name: string | null;
   city: string | null;
-  slug: string | null;
+  slug: string;
   website: string | null;
   primaryRanking?: UniversityRankingView | null;
 };
@@ -26,8 +26,8 @@ const rankingLabelZhMap: Record<string, string> = {
   Ranking: "排名",
 };
 
-function getUniversityLogoPath(slug: string | null) {
-  return slug ? `/${slug}.png` : "/chinese-universities-logo.png";
+function getUniversityLogoPath(slug: string) {
+  return `/${slug}.png`;
 }
 
 type Props = {
@@ -123,17 +123,11 @@ export default function UniversityListCard({
             </Button>
           )}
 
-          {university.slug ? (
-            <Button asChild className="sm:flex-1">
-              <Link href={localizeHref(locale, `/universities/${university.slug}`)}>
-                {dictionary.universities.viewDetails}
-              </Link>
-            </Button>
-          ) : (
-            <Button className="sm:flex-1" disabled>
+          <Button asChild className="sm:flex-1">
+            <Link href={localizeHref(locale, `/universities/${university.slug}`)}>
               {dictionary.universities.viewDetails}
-            </Button>
-          )}
+            </Link>
+          </Button>
         </div>
       </CardContent>
     </Card>

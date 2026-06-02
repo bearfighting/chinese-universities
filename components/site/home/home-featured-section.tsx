@@ -29,7 +29,7 @@ export default function HomeFeaturedSection({
   universities,
 }: Props) {
   return (
-    <section className="border-y bg-muted/20">
+    <section id="featured-universities" className="border-y bg-muted/20">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-14 sm:px-10 lg:px-12">
         <div className="max-w-2xl space-y-2">
           <h2 className="text-3xl font-semibold tracking-tight text-foreground">

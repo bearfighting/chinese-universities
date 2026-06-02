@@ -1,25 +1,13 @@
-import { connection } from "next/server";
+import { redirect } from "next/navigation";
 
-import UniversityDetailPageContent from "@/components/university/university-detail-page-content";
-import { defaultLocale } from "@/lib/i18n/config";
-import { universityPreviewData } from "@/lib/university-preview-data";
-import { getUniversityDetailPageData } from "@/lib/universities/get-university-detail-page-data";
+import { defaultLocale, localizeHref } from "@/lib/i18n/config";
 
-export const dynamic = "force-dynamic";
+export default async function UniversityDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
 
-export async function generateStaticParams() {
-  return universityPreviewData.map((university) => ({
-    slug: university.slug,
-  }));
-}
-
-export default async function UniversityDetailPage(
-  props: PageProps<"/universities/[slug]">,
-) {
-  await connection();
-
-  const { slug } = await props.params;
-  const data = await getUniversityDetailPageData(slug, defaultLocale);
-
-  return <UniversityDetailPageContent {...data} />;
+  redirect(localizeHref(defaultLocale, `/universities/${slug}`));
 }

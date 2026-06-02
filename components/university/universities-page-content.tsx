@@ -1,6 +1,5 @@
 import UniversitiesHero from "@/components/university/universities-hero";
-import UniversitiesListSection, {
-} from "@/components/university/universities-list-section";
+import UniversitiesListSection from "@/components/university/universities-list-section";
 import type { Locale } from "@/lib/i18n/config";
 import type { AppDictionary } from "@/lib/i18n/dictionaries";
 import { getUniversitiesPageData } from "@/lib/universities/get-universities-page-data";
@@ -8,11 +7,13 @@ import { getUniversitiesPageData } from "@/lib/universities/get-universities-pag
 type Props = {
   locale: Locale;
   dictionary: AppDictionary;
+  initialOpenGroup?: string;
 };
 
 export default async function UniversitiesPageContent({
   locale,
   dictionary,
+  initialOpenGroup,
 }: Props) {
   const groups = await getUniversitiesPageData(locale);
 
@@ -23,6 +24,7 @@ export default async function UniversitiesPageContent({
         <UniversitiesListSection
           dictionary={dictionary}
           groups={groups}
+          initialOpenGroup={initialOpenGroup}
           locale={locale}
         />
       </section>

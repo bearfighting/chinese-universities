@@ -1,12 +1,7 @@
-import UniversitiesPageContent from "@/components/university/universities-page-content";
-import { defaultLocale } from "@/lib/i18n/config";
-import { getDictionary } from "@/lib/i18n/dictionaries";
+import { redirect } from "next/navigation";
 
-export default async function UniversitiesPage() {
-  return (
-    <UniversitiesPageContent
-      locale={defaultLocale}
-      dictionary={getDictionary(defaultLocale)}
-    />
-  );
+import { defaultLocale, localizeHref } from "@/lib/i18n/config";
+
+export default function UniversitiesPage() {
+  redirect(localizeHref(defaultLocale, "/universities"));
 }

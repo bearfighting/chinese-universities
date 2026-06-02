@@ -2,34 +2,27 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import {
-  classifications,
+  cities as databaseCities,
   universities,
   university_classifications,
+  university_classification_relations,
   university_rankings,
 } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
 import {
+  compareByPrimaryRanking,
+  groupRankingsByUniversity,
   pickPrimaryRanking,
   toUniversityRankingView,
   type UniversityRankingView,
 } from "@/lib/university-rankings";
 
-const trackedClassificationCodes = [
-  "C9",
+const trackedClassificationSlugs = [
+  "c9",
   "985",
   "211",
-  "DOUBLE_FIRST_CLASS",
+  "double-first-class",
 ] as const;
-
-type RankingRecord = {
-  universityId: string;
-  system: string;
-  year: number;
-  rankFrom: number | null;
-  rankTo: number | null;
-  rankText: string | null;
-  sourceUrl: string | null;
-};
 
 export type HomeClassificationGroup = {
   code: string;
@@ -62,62 +55,43 @@ export type HomePageData = {
   cities: HomeCity[];
 };
 
-function parseRankValue(record: RankingRecord | undefined) {
-  if (!record) {
-    return Number.MAX_SAFE_INTEGER;
-  }
-
-  if (record.rankFrom !== null) {
-    return record.rankFrom;
-  }
-
-  if (record.rankText) {
-    const parsed = Number.parseInt(record.rankText, 10);
-
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-
-  return Number.MAX_SAFE_INTEGER;
-}
-
 export async function getHomePageData(locale: Locale): Promise<HomePageData> {
   const classificationGroups = await db
     .select({
-      code: classifications.code,
-      name: locale === "zh" ? classifications.name_zh : classifications.name_en,
-      fullName:
+      code: university_classifications.slug,
+      name:
         locale === "zh"
-          ? classifications.full_name_zh
-          : classifications.full_name_en,
+          ? university_classifications.name_zh
+          : university_classifications.name_en,
+      fullName: sql<string | null>`null`,
       description:
         locale === "zh"
-          ? classifications.description_zh
-          : classifications.description_en,
+          ? university_classifications.short_description_zh
+          : university_classifications.short_description_en,
       universityCount:
-        sql<number>`count(distinct ${university_classifications.university_id})`.mapWith(
+        sql<number>`count(distinct ${university_classification_relations.university_id})`.mapWith(
           Number,
         ),
-      sortOrder: classifications.sort_order,
+      sortOrder: university_classifications.display_order,
     })
-    .from(classifications)
+    .from(university_classifications)
     .leftJoin(
-      university_classifications,
-      eq(classifications.id, university_classifications.classification_id),
+      university_classification_relations,
+      eq(
+        university_classifications.id,
+        university_classification_relations.classification_id,
+      ),
     )
-    .where(inArray(classifications.code, trackedClassificationCodes))
+    .where(inArray(university_classifications.slug, trackedClassificationSlugs))
     .groupBy(
-      classifications.code,
-      classifications.name_en,
-      classifications.name_zh,
-      classifications.full_name_en,
-      classifications.full_name_zh,
-      classifications.description_en,
-      classifications.description_zh,
-      classifications.sort_order,
+      university_classifications.slug,
+      university_classifications.name_en,
+      university_classifications.name_zh,
+      university_classifications.short_description_en,
+      university_classifications.short_description_zh,
+      university_classifications.display_order,
     )
-    .orderBy(asc(classifications.sort_order))
+    .orderBy(asc(university_classifications.display_order))
     .then((rows) =>
       rows.map((group) => ({
         code: group.code,
@@ -132,24 +106,32 @@ export async function getHomePageData(locale: Locale): Promise<HomePageData> {
     .select({
       id: universities.id,
       name: universities.name_en,
-      chineseName: universities.name,
-      city: locale === "zh" ? universities.city_zh : universities.city_en,
+      chineseName: universities.name_zh,
+      city:
+        locale === "zh" ? databaseCities.name_zh : databaseCities.name_en,
       slug: universities.slug,
       website: universities.website,
     })
     .from(universities)
     .innerJoin(
-      university_classifications,
-      eq(universities.id, university_classifications.university_id),
+      databaseCities,
+      eq(universities.city_id, databaseCities.id),
     )
     .innerJoin(
-      classifications,
+      university_classification_relations,
+      eq(universities.id, university_classification_relations.university_id),
+    )
+    .innerJoin(
+      university_classifications,
       and(
-        eq(classifications.id, university_classifications.classification_id),
-        eq(classifications.code, "C9"),
+        eq(
+          university_classifications.id,
+          university_classification_relations.classification_id,
+        ),
+        eq(university_classifications.slug, "c9"),
       ),
     )
-    .orderBy(asc(universities.name_en), asc(universities.name));
+    .orderBy(asc(universities.name_en), asc(universities.name_zh));
 
   const featuredUniversityIds = featuredRows.map((row) => row.id);
 
@@ -163,19 +145,13 @@ export async function getHomePageData(locale: Locale): Promise<HomePageData> {
             rankFrom: university_rankings.rank_from,
             rankTo: university_rankings.rank_to,
             rankText: university_rankings.rank_text,
-            sourceUrl: university_rankings.source_url,
+            sourceUrl: sql<string | null>`null`,
           })
           .from(university_rankings)
           .where(inArray(university_rankings.university_id, featuredUniversityIds))
       : [];
 
-  const rankingsByUniversity = new Map<string, RankingRecord[]>();
-
-  for (const ranking of featuredRankings) {
-    const current = rankingsByUniversity.get(ranking.universityId) ?? [];
-    current.push(ranking);
-    rankingsByUniversity.set(ranking.universityId, current);
-  }
+  const rankingsByUniversity = groupRankingsByUniversity(featuredRankings);
 
   const featuredUniversities = featuredRows
     .map((row) => {
@@ -193,18 +169,10 @@ export async function getHomePageData(locale: Locale): Promise<HomePageData> {
         primaryRanking: primaryRanking
           ? toUniversityRankingView(primaryRanking)
           : null,
-        rankingValue: parseRankValue(primaryRanking),
+        primaryRankingRecord: primaryRanking,
       };
     })
-    .sort((left, right) => {
-      if (left.rankingValue !== right.rankingValue) {
-        return left.rankingValue - right.rankingValue;
-      }
-
-      return (left.name ?? left.chineseName).localeCompare(
-        right.name ?? right.chineseName,
-      );
-    })
+    .sort(compareByPrimaryRanking)
     .slice(0, 3)
     .map((university) => ({
       id: university.id,
@@ -218,31 +186,34 @@ export async function getHomePageData(locale: Locale): Promise<HomePageData> {
 
   const cityRows = await db
     .select({
-      cityEn: universities.city_en,
-      cityZh: universities.city_zh,
+      cityId: databaseCities.id,
+      cityEn: databaseCities.name_en,
+      cityZh: databaseCities.name_zh,
       universityCount: sql<number>`count(*)`.mapWith(Number),
     })
     .from(universities)
-    .groupBy(universities.city_en, universities.city_zh)
-    .orderBy(desc(sql`count(*)`), asc(universities.city_en))
+    .innerJoin(databaseCities, eq(universities.city_id, databaseCities.id))
+    .groupBy(databaseCities.id, databaseCities.name_en, databaseCities.name_zh)
+    .orderBy(desc(sql`count(*)`), asc(databaseCities.name_en))
     .limit(6);
 
   const citySchoolRows =
     cityRows.length > 0
       ? await db
           .select({
-            cityEn: universities.city_en,
+            cityEn: databaseCities.name_en,
             name: universities.name_en,
-            chineseName: universities.name,
+            chineseName: universities.name_zh,
           })
           .from(universities)
+          .innerJoin(databaseCities, eq(universities.city_id, databaseCities.id))
           .where(
             inArray(
-              universities.city_en,
-              cityRows.map((row) => row.cityEn),
+              databaseCities.id,
+              cityRows.map((row) => row.cityId),
             ),
           )
-          .orderBy(asc(universities.city_en), asc(universities.name_en))
+          .orderBy(asc(databaseCities.name_en), asc(universities.name_en))
       : [];
 
   const schoolsByCity = new Map<

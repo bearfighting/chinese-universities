@@ -6,7 +6,7 @@ export type UniversityRankingView = {
   sourceUrl: string | null;
 };
 
-type RankingRecord = {
+export type RankingRecord = {
   universityId: string;
   system: string;
   year: number;
@@ -81,4 +81,53 @@ export function pickPrimaryRanking(records: RankingRecord[]) {
       (rightPriority === -1 ? Number.MAX_SAFE_INTEGER : rightPriority)
     );
   })[0];
+}
+
+export function parseRankValue(record: RankingRecord | undefined) {
+  if (!record) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  if (record.rankFrom !== null) {
+    return record.rankFrom;
+  }
+
+  if (record.rankText) {
+    const parsed = Number.parseInt(record.rankText, 10);
+
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+
+  return Number.MAX_SAFE_INTEGER;
+}
+
+export function groupRankingsByUniversity(records: RankingRecord[]) {
+  const rankingsByUniversity = new Map<string, RankingRecord[]>();
+
+  for (const ranking of records) {
+    const current = rankingsByUniversity.get(ranking.universityId) ?? [];
+    current.push(ranking);
+    rankingsByUniversity.set(ranking.universityId, current);
+  }
+
+  return rankingsByUniversity;
+}
+
+export function compareByPrimaryRanking<T extends {
+  name: string | null;
+  chineseName: string;
+  primaryRankingRecord?: RankingRecord;
+}>(left: T, right: T) {
+  const leftRankValue = parseRankValue(left.primaryRankingRecord);
+  const rightRankValue = parseRankValue(right.primaryRankingRecord);
+
+  if (leftRankValue !== rightRankValue) {
+    return leftRankValue - rightRankValue;
+  }
+
+  return (left.name ?? left.chineseName).localeCompare(
+    right.name ?? right.chineseName,
+  );
 }

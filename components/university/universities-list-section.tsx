@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -32,16 +32,52 @@ export type UniversityClassificationGroup = {
 type Props = {
   dictionary: AppDictionary;
   groups: UniversityClassificationGroup[];
+  initialOpenGroup?: string;
   locale: Locale;
 };
 
 export default function UniversitiesListSection({
   dictionary,
   groups,
+  initialOpenGroup,
   locale,
 }: Props) {
-  const [openGroup, setOpenGroup] = useState<string | undefined>(undefined);
+  const initialGroupExists = groups.some(
+    (group) => group.code === initialOpenGroup,
+  );
+  const [openGroup, setOpenGroup] = useState<string | undefined>(
+    initialGroupExists ? initialOpenGroup : undefined,
+  );
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  function scrollToGroup(
+    value: string,
+    behavior: ScrollBehavior,
+  ) {
+    const target = itemRefs.current[value];
+
+    if (!target) {
+      return;
+    }
+
+    const navbarOffset = 112;
+    const top =
+      target.getBoundingClientRect().top + window.scrollY - navbarOffset;
+
+    window.scrollTo({
+      top: Math.max(top, 0),
+      behavior,
+    });
+  }
+
+  useEffect(() => {
+    if (!initialGroupExists || !initialOpenGroup) {
+      return;
+    }
+
+    window.setTimeout(() => scrollToGroup(initialOpenGroup, "auto"), 80);
+    window.setTimeout(() => scrollToGroup(initialOpenGroup, "auto"), 260);
+  }, [initialGroupExists, initialOpenGroup]);
 
   function handleValueChange(value: string) {
     setOpenGroup(value || undefined);
@@ -50,27 +86,8 @@ export default function UniversitiesListSection({
       return;
     }
 
-    const scrollToGroup = () => {
-      const target = itemRefs.current[value];
-
-      if (!target) {
-        return;
-      }
-
-      const navbarOffset = 112;
-      const top =
-        target.getBoundingClientRect().top + window.scrollY - navbarOffset;
-
-      window.scrollTo({
-        top: Math.max(top, 0),
-        behavior: "smooth",
-      });
-    };
-
-    // First pass after state change, then a second correction after the
-    // accordion animation settles so lower sections land in the right place.
-    window.setTimeout(scrollToGroup, 80);
-    window.setTimeout(scrollToGroup, 260);
+    window.setTimeout(() => scrollToGroup(value, "smooth"), 80);
+    window.setTimeout(() => scrollToGroup(value, "smooth"), 260);
   }
 
   return (

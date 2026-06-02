@@ -1,68 +1,74 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { UniversityClassificationGroup } from "@/components/university/universities-list-section";
+import type { UniversityListItem } from "@/components/university/university-list-card";
 import { db } from "@/lib/db";
 import {
-  classifications,
+  cities,
   universities,
+  university_classification_relations,
   university_classifications,
   university_rankings,
 } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
 import {
+  compareByPrimaryRanking,
+  groupRankingsByUniversity,
   pickPrimaryRanking,
   toUniversityRankingView,
+  type RankingRecord,
 } from "@/lib/university-rankings";
 
-const trackedClassificationCodes = [
-  "C9",
-  "985",
-  "211",
-  "DOUBLE_FIRST_CLASS",
-] as const;
+type RankedUniversityListItem = UniversityListItem & {
+  primaryRankingRecord?: RankingRecord;
+};
 
 export async function getUniversitiesPageData(
   locale: Locale,
 ): Promise<UniversityClassificationGroup[]> {
-  const universityRows = await db
+  const classificationRows = await db
     .select({
-      id: universities.id,
-      chineseName: universities.name,
-      name: universities.name_en,
-      city: locale === "zh" ? universities.city_zh : universities.city_en,
-      slug: universities.slug,
-      website: universities.website,
-      classificationCode: classifications.code,
-      classificationName:
-        locale === "zh" ? classifications.name_zh : classifications.name_en,
-      classificationFullName:
+      id: university_classifications.id,
+      code: university_classifications.slug,
+      name:
         locale === "zh"
-          ? classifications.full_name_zh
-          : classifications.full_name_en,
-      classificationDescription:
+          ? university_classifications.name_zh
+          : university_classifications.name_en,
+      description:
         locale === "zh"
-          ? classifications.description_zh
-          : classifications.description_en,
+          ? university_classifications.short_description_zh
+          : university_classifications.short_description_en,
+      sortOrder: university_classifications.display_order,
     })
-    .from(universities)
-    .innerJoin(
-      university_classifications,
-      eq(university_classifications.university_id, universities.id),
-    )
-    .innerJoin(
-      classifications,
-      eq(classifications.id, university_classifications.classification_id),
-    )
-    .where(inArray(classifications.code, trackedClassificationCodes))
+    .from(university_classifications)
     .orderBy(
-      asc(classifications.sort_order),
-      asc(universities.name_en),
-      asc(universities.name),
+      asc(university_classifications.display_order),
+      asc(university_classifications.name_en),
     );
 
-  const universityIds = [...new Set(universityRows.map((row) => row.id))];
+  const universityRows = await db
+    .select({
+      classificationId: university_classification_relations.classification_id,
+      id: universities.id,
+      name: universities.name_en,
+      chineseName: universities.name_zh,
+      city: locale === "zh" ? cities.name_zh : cities.name_en,
+      slug: universities.slug,
+      website: universities.website,
+    })
+    .from(university_classification_relations)
+    .innerJoin(
+      universities,
+      eq(university_classification_relations.university_id, universities.id),
+    )
+    .innerJoin(cities, eq(universities.city_id, cities.id))
+    .orderBy(asc(universities.name_en), asc(universities.name_zh));
 
-  const rankings =
+  const universityIds = Array.from(
+    new Set(universityRows.map((university) => university.id)),
+  );
+
+  const rankingRows: RankingRecord[] =
     universityIds.length > 0
       ? await db
           .select({
@@ -72,52 +78,57 @@ export async function getUniversitiesPageData(
             rankFrom: university_rankings.rank_from,
             rankTo: university_rankings.rank_to,
             rankText: university_rankings.rank_text,
-            sourceUrl: university_rankings.source_url,
+            sourceUrl: sql<string | null>`null`,
           })
           .from(university_rankings)
           .where(inArray(university_rankings.university_id, universityIds))
       : [];
 
-  const rankingsByUniversity = new Map<string, typeof rankings>();
+  const rankingsByUniversity = groupRankingsByUniversity(rankingRows);
 
-  for (const ranking of rankings) {
-    const current = rankingsByUniversity.get(ranking.universityId) ?? [];
-    current.push(ranking);
-    rankingsByUniversity.set(ranking.universityId, current);
-  }
+  const universitiesByClassification = new Map<
+    number,
+    RankedUniversityListItem[]
+  >();
 
-  const classificationOrder = trackedClassificationCodes;
-  const groupedUniversities = new Map<string, UniversityClassificationGroup>();
-
-  for (const university of universityRows) {
+  for (const row of universityRows) {
     const primaryRanking = pickPrimaryRanking(
-      rankingsByUniversity.get(university.id) ?? [],
+      rankingsByUniversity.get(row.id) ?? [],
     );
+    const current =
+      universitiesByClassification.get(row.classificationId) ?? [];
 
-    const group = groupedUniversities.get(university.classificationCode) ?? {
-      code: university.classificationCode,
-      name: university.classificationName,
-      fullName: university.classificationFullName,
-      description: university.classificationDescription,
-      universities: [],
-    };
-
-    group.universities.push({
-      id: university.id,
-      chineseName: university.chineseName,
-      name: university.name,
-      city: university.city,
-      slug: university.slug,
-      website: university.website,
+    current.push({
+      id: row.id,
+      chineseName: row.chineseName,
+      name: row.name,
+      city: row.city,
+      slug: row.slug,
+      website: row.website,
       primaryRanking: primaryRanking
         ? toUniversityRankingView(primaryRanking)
         : null,
+      primaryRankingRecord: primaryRanking,
     });
 
-    groupedUniversities.set(university.classificationCode, group);
+    universitiesByClassification.set(row.classificationId, current);
   }
 
-  return classificationOrder
-    .map((code) => groupedUniversities.get(code))
-    .filter((group): group is UniversityClassificationGroup => Boolean(group));
+  return classificationRows.map((classification) => ({
+    code: classification.code,
+    name: classification.name,
+    fullName: null,
+    description: classification.description,
+    universities: (universitiesByClassification.get(classification.id) ?? [])
+      .sort(compareByPrimaryRanking)
+      .map((university) => ({
+        id: university.id,
+        chineseName: university.chineseName,
+        name: university.name,
+        city: university.city,
+        slug: university.slug,
+        website: university.website,
+        primaryRanking: university.primaryRanking,
+      })),
+  }));
 }

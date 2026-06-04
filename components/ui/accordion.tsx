@@ -43,8 +43,11 @@ function AccordionTrigger({
         {...props}
       >
         {children}
-        <span className="text-lg leading-none transition-transform duration-200 group-data-[state=open]/accordion:rotate-45">
-          +
+        <span className="text-lg leading-none" aria-hidden="true">
+          <span className="group-data-[state=open]/accordion:hidden">⌄</span>
+          <span className="hidden group-data-[state=open]/accordion:inline">
+            ⌃
+          </span>
         </span>
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>

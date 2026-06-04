@@ -78,7 +78,6 @@ The universities directory should eventually support filtering and comparison ac
 - `components/navbar/index.tsx`
 - `components/site/home-page.tsx`
 - `lib/university-rankings.ts`
-- `lib/university-preview-data.ts`
 - `lib/i18n/*`
 
 ## Current database status
@@ -223,7 +222,6 @@ Recommended next data collection order for PKU:
 ### Classifications
 
 - The frontend should prefer database classifications over static tags.
-- Static preview `tags` still exist in `lib/university-preview-data.ts`, but they should not be treated as source of truth.
 
 ### Detail page content
 

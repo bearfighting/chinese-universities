@@ -4,68 +4,20 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import {
   cities,
-  regions,
   universities,
   university_classification_relations,
   university_classifications,
+  university_quick_facts,
   university_rankings,
 } from "@/lib/db/schema";
 import { defaultLocale, type Locale } from "@/lib/i18n/config";
-import {
-  toUniversityRankingView,
-  type UniversityRankingView,
-} from "@/lib/university-rankings";
-
-export type UniversityDetailHeroData = {
-  id: string;
-  slug: string;
-  englishName: string;
-  chineseName: string;
-  mottoZh: string | null;
-  mottoEn: string | null;
-  city: string;
-  region: string;
-  establishedYear: number | null;
-  website: string | null;
-  tuitionRange: string | null;
-  summary: string;
-  rankings: UniversityRankingView[];
-  classifications: string[];
-};
-
-export type UniversityDetailPageData = {
-  hero: UniversityDetailHeroData;
-};
-
-function buildHeroSummary({
-  englishName,
-  chineseName,
-  city,
-  region,
-  classificationNames,
-  locale,
-}: {
-  englishName: string;
-  chineseName: string;
-  city: string;
-  region: string;
-  classificationNames: string[];
-  locale: Locale;
-}) {
-  const displayName = locale === "zh" ? chineseName : englishName;
-  const classifications =
-    classificationNames.length > 0
-      ? classificationNames.join(", ")
-      : locale === "zh"
-        ? "当前大学分类"
-        : "the current university classifications";
-
-  if (locale === "zh") {
-    return `${displayName} 位于 ${region}${city}，数据库已收录其基础信息、排名和分类标签，目前属于 ${classifications}。`;
-  }
-
-  return `${displayName} is listed in the database with core profile, ranking, and classification data. It is located in ${city}, ${region}, and belongs to ${classifications}.`;
-}
+import { getUniversityAdmissionSummary } from "@/lib/universities/get-university-admission-summary";
+import { buildUniversityAboutSection } from "@/lib/universities/university-detail-content";
+import type {
+  UniversityDetailHeroData,
+  UniversityDetailPageData,
+} from "@/lib/universities/university-detail.types";
+import { toUniversityRankingView } from "@/lib/university-rankings";
 
 export async function getUniversityDetailPageData(
   slug: string,
@@ -79,14 +31,24 @@ export async function getUniversityDetailPageData(
       chineseName: universities.name_zh,
       mottoEn: universities.motto_en,
       mottoZh: universities.motto_zh,
+      summaryEn: universities.summary_en,
+      summaryZh: universities.summary_zh,
+      strengthsEn: universities.academic_strengths_en,
+      strengthsZh: universities.academic_strengths_zh,
+      internationalStudentLifeEn: universities.international_student_life_en,
+      internationalStudentLifeZh: universities.international_student_life_zh,
       establishedYear: universities.established_year,
+      studentCount: university_quick_facts.students_total,
+      internationalStudentCount: university_quick_facts.international_students,
       website: universities.website,
       city: locale === "zh" ? cities.name_zh : cities.name_en,
-      region: locale === "zh" ? regions.name_zh : regions.name_en,
     })
     .from(universities)
     .innerJoin(cities, eq(universities.city_id, cities.id))
-    .innerJoin(regions, eq(cities.region_id, regions.id))
+    .leftJoin(
+      university_quick_facts,
+      eq(universities.id, university_quick_facts.university_id),
+    )
     .where(eq(universities.slug, slug))
     .limit(1);
 
@@ -138,30 +100,61 @@ export async function getUniversityDetailPageData(
     );
 
   const classifications = classificationRows.map((row) => row.name);
+  const strengths =
+    locale === "zh"
+      ? databaseUniversity.strengthsZh
+      : databaseUniversity.strengthsEn;
+  const summary =
+    locale === "zh"
+      ? databaseUniversity.summaryZh
+      : databaseUniversity.summaryEn;
+  const internationalStudentLife =
+    locale === "zh"
+      ? databaseUniversity.internationalStudentLifeZh
+      : databaseUniversity.internationalStudentLifeEn;
+  const heroSummary =
+    summary ??
+    (locale === "zh"
+      ? `${databaseUniversity.chineseName} 的简介内容待补充。`
+      : `Overview content for ${databaseUniversity.englishName} will be added soon.`);
+
+  const hero: UniversityDetailHeroData = {
+    id: databaseUniversity.id,
+    slug: databaseUniversity.slug,
+    englishName: databaseUniversity.englishName,
+    chineseName: databaseUniversity.chineseName,
+    mottoZh: databaseUniversity.mottoZh,
+    mottoEn: databaseUniversity.mottoEn,
+    city: databaseUniversity.city,
+    establishedYear: databaseUniversity.establishedYear,
+    studentCount: databaseUniversity.studentCount,
+    internationalStudentCount: databaseUniversity.internationalStudentCount,
+    website: databaseUniversity.website,
+    summary: heroSummary,
+    strengths: strengths ?? [],
+    rankings: rankings.map(toUniversityRankingView),
+    classifications,
+  };
 
   return {
-    hero: {
-      id: databaseUniversity.id,
-      slug: databaseUniversity.slug,
-      englishName: databaseUniversity.englishName,
-      chineseName: databaseUniversity.chineseName,
-      mottoZh: databaseUniversity.mottoZh,
-      mottoEn: databaseUniversity.mottoEn,
+    hero,
+    about: buildUniversityAboutSection({
+      locale,
+      title:
+        locale === "zh"
+          ? `关于${databaseUniversity.chineseName}`
+          : `About ${databaseUniversity.englishName}`,
+      displayName:
+        locale === "zh"
+          ? databaseUniversity.chineseName
+          : databaseUniversity.englishName,
       city: databaseUniversity.city,
-      region: databaseUniversity.region,
-      establishedYear: databaseUniversity.establishedYear,
-      website: databaseUniversity.website,
-      tuitionRange: null,
-      summary: buildHeroSummary({
-        englishName: databaseUniversity.englishName,
-        chineseName: databaseUniversity.chineseName,
-        city: databaseUniversity.city,
-        region: databaseUniversity.region,
-        classificationNames: classifications,
-        locale,
-      }),
-      rankings: rankings.map(toUniversityRankingView),
+      summary: heroSummary,
+      internationalStudentLife,
+      strengths: hero.strengths,
       classifications,
-    },
+      internationalStudentCount: databaseUniversity.internationalStudentCount,
+    }),
+    admissionSummary: await getUniversityAdmissionSummary(slug, locale),
   };
 }

@@ -19,6 +19,13 @@ export type AdmissionTrack = {
   intakeTerm: string | null;
 };
 
+export type AdmissionCycleOption = {
+  cycleId: string;
+  cycleLabel: string;
+  admissionYear: number;
+  applicationUrl: string | null;
+};
+
 export type AdmissionTrackGroup = {
   categoryId: string;
   categorySlug: string;
@@ -28,6 +35,7 @@ export type AdmissionTrackGroup = {
 
 export type AdmissionStatusSummary = {
   cycleId: string;
+  admissionYear: number;
   categorySlug: string;
   categoryName: string;
   cycleLabel: string;
@@ -44,9 +52,59 @@ export type AdmissionRequirementSummary = {
   fullText: string;
 };
 
+export type AdmissionApplicationDocumentSummary = {
+  titleEn: string | null;
+  titleZh: string | null;
+  isRequired: boolean;
+};
+
 export type AdmissionRequirementSnapshot = {
-  keyRequirements: AdmissionRequirementSummary[];
-  generalRequirements: AdmissionRequirementSummary[];
+  requirements: AdmissionRequirementSummary[];
+};
+
+export type AdmissionRequirementGroup = {
+  cycleId: string;
+  cycleLabel: string;
+  admissionYear: number;
+  requirements: AdmissionRequirementSummary[];
+};
+
+export type AdmissionRequirementsSummary = {
+  groups: AdmissionRequirementGroup[];
+};
+
+export type AdmissionApplicationDocumentGroup = {
+  cycleId: string;
+  cycleLabel: string;
+  admissionYear: number;
+  documents: AdmissionApplicationDocumentSummary[];
+};
+
+export type AdmissionApplicationDocumentsSummary = {
+  groups: AdmissionApplicationDocumentGroup[];
+};
+
+export type AdmissionUsefulLinkSummary = {
+  title: string;
+  description: string | null;
+  url: string;
+  linkTypeId: number;
+  linkTypeSlug: string;
+  displayOrder: number | null;
+};
+
+export type AdmissionUsefulLinkGroup = {
+  cycleId: string;
+  cycleLabel: string;
+  admissionYear: number;
+  applyOnlineLink: AdmissionUsefulLinkSummary | null;
+  admissionGuideLink: AdmissionUsefulLinkSummary | null;
+  programCatalogLinks: AdmissionUsefulLinkSummary[];
+  resourceLinks: AdmissionUsefulLinkSummary[];
+};
+
+export type AdmissionUsefulLinksSummary = {
+  groups: AdmissionUsefulLinkGroup[];
 };
 
 export type AdmissionTimelineItem = {
@@ -60,6 +118,7 @@ export type AdmissionTimelineItem = {
 export type AdmissionTimelineGroup = {
   cycleId: string;
   cycleLabel: string;
+  admissionYear: number;
   items: AdmissionTimelineItem[];
 };
 
@@ -74,9 +133,15 @@ export type UniversityAdmissionSummary = {
   hasStatuses: boolean;
   hasTimeline: boolean;
   hasRequirements: boolean;
+  hasUsefulLinks: boolean;
+  hasApplicationDocuments: boolean;
+  admissionYears: number[];
+  admissionCycles: AdmissionCycleOption[];
   availablePrograms: AdmissionProgramSummary[];
   admissionTracks: AdmissionTrackGroup[];
   currentStatuses: AdmissionStatusSummary[];
   timeline: AdmissionTimelineSummary | null;
-  requirements: AdmissionRequirementSnapshot;
+  requirements: AdmissionRequirementsSummary;
+  usefulLinks: AdmissionUsefulLinksSummary;
+  applicationDocuments: AdmissionApplicationDocumentsSummary;
 };

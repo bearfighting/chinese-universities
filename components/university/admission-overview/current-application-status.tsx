@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import type { AppDictionary } from "@/lib/i18n/dictionaries";
+import { formatAdmissionCycleLabel } from "@/lib/universities/format-admission-cycle-label";
 import type { AdmissionStatusSummary } from "@/lib/universities/university-admission-summary.types";
 
 type Props = {
@@ -37,6 +38,13 @@ export default function CurrentApplicationStatus({
   dictionary,
   items,
 }: Props) {
+  const statusLabels: Record<AdmissionStatusSummary["status"], string> = {
+    open: dictionary.statusOpen,
+    upcoming: dictionary.statusUpcoming,
+    closed: dictionary.statusClosed,
+    unknown: dictionary.statusUnknown,
+  };
+
   return (
     <section className="space-y-4">
       <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">
@@ -58,7 +66,10 @@ export default function CurrentApplicationStatus({
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900">
-                      {item.cycleLabel}
+                      {formatAdmissionCycleLabel(
+                        item.cycleLabel,
+                        item.admissionYear,
+                      )}
                     </p>
                     <p className="mt-1 text-sm text-slate-600">
                       {item.displayDateText}
@@ -69,7 +80,7 @@ export default function CurrentApplicationStatus({
                   variant="secondary"
                   className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase ${style.badge}`}
                 >
-                  {item.status}
+                  {statusLabels[item.status]}
                 </Badge>
               </div>
             </div>

@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { universities, university_campuses, cities, admission_cycles, admission_rounds, source_documents, university_quick_facts, admission_category_types, admission_categories, university_rankings, admission_processes, admission_requirements, admission_requirement_groups, admission_requirement_types, admission_application_documents, admission_document_types } from "./schema";
+import { universities, university_campuses, cities, admission_cycles, admission_rounds, source_documents, university_quick_facts, admission_category_types, admission_categories, university_rankings, admission_processes, admission_requirements, admission_requirement_groups, admission_requirement_types, admission_application_documents, admission_document_types, link_types, links } from "./schema";
 
 export const university_campusesRelations = relations(university_campuses, ({one}) => ({
 	university: one(universities, {
@@ -23,6 +23,7 @@ export const universitiesRelations = relations(universities, ({one, many}) => ({
 		fields: [universities.city_id],
 		references: [cities.id]
 	}),
+	links: many(links),
 }));
 
 export const citiesRelations = relations(cities, ({many}) => ({
@@ -59,6 +60,7 @@ export const admission_cyclesRelations = relations(admission_cycles, ({one, many
 	admission_processes: many(admission_processes),
 	admission_requirements: many(admission_requirements),
 	admission_application_documents: many(admission_application_documents),
+	links: many(links),
 }));
 
 export const source_documentsRelations = relations(source_documents, ({one, many}) => ({
@@ -71,6 +73,7 @@ export const source_documentsRelations = relations(source_documents, ({one, many
 	admission_processes: many(admission_processes),
 	admission_requirements: many(admission_requirements),
 	admission_application_documents: many(admission_application_documents),
+	links: many(links),
 }));
 
 export const university_quick_factsRelations = relations(university_quick_facts, ({one}) => ({
@@ -170,4 +173,27 @@ export const admission_application_documentsRelations = relations(admission_appl
 
 export const admission_document_typesRelations = relations(admission_document_types, ({many}) => ({
 	admission_application_documents: many(admission_application_documents),
+}));
+
+export const linksRelations = relations(links, ({one}) => ({
+	link_type: one(link_types, {
+		fields: [links.link_type_id],
+		references: [link_types.id]
+	}),
+	university: one(universities, {
+		fields: [links.university_id],
+		references: [universities.id]
+	}),
+	admission_cycle: one(admission_cycles, {
+		fields: [links.admission_cycle_id],
+		references: [admission_cycles.id]
+	}),
+	source_document: one(source_documents, {
+		fields: [links.target_source_document_id],
+		references: [source_documents.id]
+	}),
+}));
+
+export const link_typesRelations = relations(link_types, ({many}) => ({
+	links: many(links),
 }));

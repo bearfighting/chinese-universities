@@ -71,7 +71,6 @@ export const admission_rounds = pgTable("admission_rounds", {
 	round_order: integer().notNull(),
 	application_opens_at: timestamp({ withTimezone: true, mode: 'string' }),
 	application_closes_at: timestamp({ withTimezone: true, mode: 'string' }),
-	round_status: text().default('unknown').notNull(),
 	note: text(),
 	source_document_id: uuid(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
@@ -80,7 +79,6 @@ export const admission_rounds = pgTable("admission_rounds", {
 	index("admission_rounds_application_dates_idx").using("btree", table.application_opens_at.asc().nullsLast().op("timestamptz_ops"), table.application_closes_at.asc().nullsLast().op("timestamptz_ops")),
 	index("admission_rounds_cycle_id_idx").using("btree", table.admission_cycle_id.asc().nullsLast().op("uuid_ops")),
 	index("admission_rounds_source_document_id_idx").using("btree", table.source_document_id.asc().nullsLast().op("uuid_ops")),
-	index("admission_rounds_status_idx").using("btree", table.round_status.asc().nullsLast().op("text_ops")),
 	foreignKey({
 			columns: [table.admission_cycle_id],
 			foreignColumns: [admission_cycles.id],
@@ -96,7 +94,6 @@ export const admission_rounds = pgTable("admission_rounds", {
 	unique("admission_rounds_cycle_order_unique").on(table.admission_cycle_id, table.round_order),
 	check("admission_rounds_round_order_check", sql`round_order > 0`),
 	check("admission_rounds_application_dates_check", sql`(application_opens_at IS NULL) OR (application_closes_at IS NULL) OR (application_opens_at <= application_closes_at)`),
-	check("admission_rounds_status_check", sql`round_status = ANY (ARRAY['upcoming'::text, 'open'::text, 'closed'::text, 'cancelled'::text, 'unknown'::text])`),
 ]);
 
 export const source_documents = pgTable("source_documents", {
@@ -141,6 +138,21 @@ export const admission_requirement_types = pgTable("admission_requirement_types"
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
 }, (table) => [
 	unique("admission_requirement_types_slug_key").on(table.slug),
+]);
+
+export const link_types = pgTable("link_types", {
+	id: serial().primaryKey().notNull(),
+	slug: text().notNull(),
+	name_en: text().notNull(),
+	name_zh: text().notNull(),
+	description_en: text(),
+	description_zh: text(),
+	icon_name: text(),
+	display_order: integer().default(100),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	unique("link_types_slug_key").on(table.slug),
 ]);
 
 export const cities = pgTable("cities", {
@@ -270,10 +282,10 @@ export const admission_cycles = pgTable("admission_cycles", {
 	cycle_label_en: text().notNull(),
 	cycle_label_zh: text().notNull(),
 	admission_year: integer().notNull(),
-	intake_term: text(),
+	intake_term_en: text(),
+	intake_term_zh: text(),
 	round_label_en: text(),
 	round_label_zh: text(),
-	cycle_status: text(),
 	opens_at: date(),
 	closes_at: date(),
 	source_document_id: uuid(),
@@ -412,11 +424,14 @@ export const admission_requirements = pgTable("admission_requirements", {
 	requirement_type_id: integer().notNull(),
 	title_en: text(),
 	title_zh: text(),
+	brief_en: text(),
+	brief_zh: text(),
 	content_en: text(),
 	content_zh: text(),
 	requirement_value: jsonb(),
 	rule_effect: text().default('required').notNull(),
 	priority: integer().default(100),
+	is_snapshot_visible: boolean().default(false).notNull(),
 	note: text(),
 	source_document_id: uuid(),
 	display_order: integer(),
@@ -424,9 +439,10 @@ export const admission_requirements = pgTable("admission_requirements", {
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
 }, (table) => [
 	index("idx_admission_requirements_cycle").using("btree", table.admission_cycle_id.asc().nullsLast().op("uuid_ops")),
-	index("idx_admission_requirements_cycle_effect").using("btree", table.admission_cycle_id.asc().nullsLast().op("uuid_ops"), table.rule_effect.asc().nullsLast().op("text_ops")),
+	index("idx_admission_requirements_cycle_effect").using("btree", table.admission_cycle_id.asc().nullsLast().op("text_ops"), table.rule_effect.asc().nullsLast().op("uuid_ops")),
 	index("idx_admission_requirements_group").using("btree", table.requirement_group_id.asc().nullsLast().op("int4_ops")),
 	index("idx_admission_requirements_program").using("btree", table.admission_program_id.asc().nullsLast().op("uuid_ops")),
+	index("idx_admission_requirements_snapshot").using("btree", table.admission_cycle_id.asc().nullsLast().op("bool_ops"), table.is_snapshot_visible.asc().nullsLast().op("int4_ops"), table.priority.asc().nullsLast().op("int4_ops"), table.display_order.asc().nullsLast().op("bool_ops")),
 	index("idx_admission_requirements_source_document").using("btree", table.source_document_id.asc().nullsLast().op("uuid_ops")),
 	index("idx_admission_requirements_type").using("btree", table.requirement_type_id.asc().nullsLast().op("int4_ops")),
 	foreignKey({
@@ -450,10 +466,13 @@ export const admission_requirements = pgTable("admission_requirements", {
 			name: "admission_requirements_source_document_fk"
 		}),
 	check("admission_requirements_title_check", sql`(NULLIF(TRIM(BOTH FROM title_en), ''::text) IS NOT NULL) OR (NULLIF(TRIM(BOTH FROM title_zh), ''::text) IS NOT NULL)`),
+	check("admission_requirements_content_check", sql`(NULLIF(TRIM(BOTH FROM content_en), ''::text) IS NOT NULL) OR (NULLIF(TRIM(BOTH FROM content_zh), ''::text) IS NOT NULL)`),
+	check("admission_requirements_brief_en_check", sql`(brief_en IS NULL) OR (NULLIF(TRIM(BOTH FROM brief_en), ''::text) IS NOT NULL)`),
+	check("admission_requirements_brief_zh_check", sql`(brief_zh IS NULL) OR (NULLIF(TRIM(BOTH FROM brief_zh), ''::text) IS NOT NULL)`),
+	check("admission_requirements_snapshot_brief_check", sql`(is_snapshot_visible = false) OR (NULLIF(TRIM(BOTH FROM COALESCE(brief_en, brief_zh, ''::text)), ''::text) IS NOT NULL)`),
 	check("admission_requirements_rule_effect_check", sql`rule_effect = ANY (ARRAY['required'::text, 'recommended'::text, 'conditional'::text, 'exempted'::text, 'not_allowed'::text, 'informational'::text])`),
 	check("admission_requirements_priority_check", sql`priority >= 0`),
 	check("admission_requirements_display_order_check", sql`(display_order IS NULL) OR (display_order >= 0)`),
-	check("admission_requirements_content_check", sql`(NULLIF(TRIM(BOTH FROM content_en), ''::text) IS NOT NULL) OR (NULLIF(TRIM(BOTH FROM content_zh), ''::text) IS NOT NULL)`),
 ]);
 
 export const admission_application_documents = pgTable("admission_application_documents", {
@@ -577,6 +596,60 @@ export const admission_exam_requirements = pgTable("admission_exam_requirements"
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
 });
+
+export const links = pgTable("links", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	university_id: uuid(),
+	admission_cycle_id: uuid(),
+	target_source_document_id: uuid(),
+	link_type_id: integer().notNull(),
+	title_en: text().notNull(),
+	title_zh: text().notNull(),
+	description_en: text(),
+	description_zh: text(),
+	url: text(),
+	is_primary: boolean().default(false),
+	display_order: integer().default(100),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	index("links_admission_cycle_id_idx").using("btree", table.admission_cycle_id.asc().nullsLast().op("uuid_ops")),
+	index("links_is_primary_idx").using("btree", table.is_primary.asc().nullsLast().op("bool_ops")),
+	index("links_link_type_id_idx").using("btree", table.link_type_id.asc().nullsLast().op("int4_ops")),
+	uniqueIndex("links_one_primary_per_parent_idx").using("btree", sql`COALESCE(university_id, '00000000-0000-0000-0000-000000000000':`, sql`COALESCE(admission_cycle_id, '00000000-0000-0000-0000-000000000`, sql`COALESCE(target_source_document_id, '00000000-0000-0000-0000-00`).where(sql`(is_primary = true)`),
+	index("links_target_source_document_id_idx").using("btree", table.target_source_document_id.asc().nullsLast().op("uuid_ops")),
+	index("links_university_id_idx").using("btree", table.university_id.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.link_type_id],
+			foreignColumns: [link_types.id],
+			name: "links_link_type_fk"
+		}),
+	foreignKey({
+			columns: [table.university_id],
+			foreignColumns: [universities.id],
+			name: "links_university_fk"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.admission_cycle_id],
+			foreignColumns: [admission_cycles.id],
+			name: "links_admission_cycle_fk"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.target_source_document_id],
+			foreignColumns: [source_documents.id],
+			name: "links_target_source_document_fk"
+		}).onDelete("set null"),
+	check("links_parent_required_check", sql`(
+CASE
+    WHEN (university_id IS NOT NULL) THEN 1
+    ELSE 0
+END +
+CASE
+    WHEN (admission_cycle_id IS NOT NULL) THEN 1
+    ELSE 0
+END) = 1`),
+	check("links_target_required_check", sql`(target_source_document_id IS NOT NULL) OR (url IS NOT NULL)`),
+]);
 
 export const university_classification_relations = pgTable("university_classification_relations", {
 	university_id: uuid().notNull(),

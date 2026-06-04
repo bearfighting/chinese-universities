@@ -1,9 +1,10 @@
-import AdmissionOverviewCTA from "@/components/university/admission-overview/admission-overview-cta";
-import AdmissionTimeline from "@/components/university/admission-overview/admission-timeline";
+"use client";
+
+import AdmissionContentCard from "@/components/university/admission-overview/admission-content-card";
 import AdmissionTracks from "@/components/university/admission-overview/admission-tracks";
-import AvailablePrograms from "@/components/university/admission-overview/available-programs";
+import AdmissionYearTabs from "@/components/university/admission-overview/admission-year-tabs";
 import CurrentApplicationStatus from "@/components/university/admission-overview/current-application-status";
-import RequirementsSnapshot from "@/components/university/admission-overview/requirements-snapshot";
+import { useAdmissionOverviewSelection } from "@/components/university/admission-overview/use-admission-overview-selection";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import type { UniversityAdmissionSummary } from "@/lib/universities/university-admission-summary.types";
@@ -11,11 +12,25 @@ import type { UniversityAdmissionSummary } from "@/lib/universities/university-a
 type Props = {
   data: UniversityAdmissionSummary;
   locale: Locale;
-  website: string | null;
 };
 
-export default function AdmissionOverview({ data, locale, website }: Props) {
+export default function AdmissionOverview({ data, locale }: Props) {
   const copy = getDictionary(locale).universityDetail.admissionOverview;
+  const {
+    selectedYear,
+    setSelectedYear,
+    visibleYears,
+    hiddenYears,
+    cyclesForSelectedYear,
+    selectedCycleId,
+    setRequestedCycleId,
+    filteredTracks,
+    filteredStatuses,
+    selectedTimelineGroup,
+    selectedRequirementGroup,
+    selectedApplicationDocumentGroup,
+    selectedUsefulLinksGroup,
+  } = useAdmissionOverviewSelection(data);
 
   if (!data.hasAdmissions) {
     return null;
@@ -24,46 +39,39 @@ export default function AdmissionOverview({ data, locale, website }: Props) {
   return (
     <section className="border-b border-stone-200/80 bg-[linear-gradient(180deg,rgba(248,246,241,0.94),rgba(255,252,247,0.98))]">
       <div className="mx-auto max-w-6xl px-6 py-16 sm:px-10 lg:px-12">
-        <div className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">
-            {copy.title}
-          </h2>
-          <p className="max-w-3xl text-base leading-7 text-slate-700">
-            {copy.description}
-          </p>
-        </div>
-
-        <div className="mt-10 space-y-8">
-          {data.hasPrograms ? (
-            <AvailablePrograms
+        <div className="space-y-8">
+          {data.admissionYears.length > 0 ? (
+            <AdmissionYearTabs
               dictionary={copy}
-              programs={data.availablePrograms}
+              selectedYear={selectedYear}
+              visibleYears={visibleYears}
+              hiddenYears={hiddenYears}
+              onYearChange={setSelectedYear}
             />
           ) : null}
 
-          {data.hasTracks ? (
-            <AdmissionTracks dictionary={copy} groups={data.admissionTracks} />
+          {filteredTracks.length > 0 ? (
+            <AdmissionTracks dictionary={copy} groups={filteredTracks} />
           ) : null}
 
-          {data.hasStatuses ? (
+          {filteredStatuses.length > 0 ? (
             <CurrentApplicationStatus
               dictionary={copy}
-              items={data.currentStatuses}
+              items={filteredStatuses}
             />
           ) : null}
 
-          {data.hasTimeline && data.timeline ? (
-            <AdmissionTimeline dictionary={copy} timeline={data.timeline} />
-          ) : null}
-
-          {data.hasRequirements ? (
-            <RequirementsSnapshot
-              dictionary={copy}
-              requirements={data.requirements}
-            />
-          ) : null}
-
-          <AdmissionOverviewCTA dictionary={copy} website={website} />
+          <AdmissionContentCard
+            dictionary={copy}
+            locale={locale}
+            cycles={cyclesForSelectedYear}
+            selectedCycleId={selectedCycleId}
+            onCycleChange={setRequestedCycleId}
+            selectedTimelineGroup={selectedTimelineGroup}
+            selectedRequirementGroup={selectedRequirementGroup}
+            selectedUsefulLinksGroup={selectedUsefulLinksGroup}
+            selectedApplicationDocumentGroup={selectedApplicationDocumentGroup}
+          />
         </div>
       </div>
     </section>

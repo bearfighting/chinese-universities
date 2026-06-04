@@ -1,9 +1,10 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+"use client";
+
+import { useState } from "react";
+
+import ListItemCard from "@/components/university/admission-overview/shared/list-item-card";
+import SectionHeading from "@/components/university/admission-overview/shared/section-heading";
+import ShowMoreAccordion from "@/components/university/admission-overview/shared/show-more-accordion";
 import {
   Tooltip,
   TooltipContent,
@@ -18,87 +19,82 @@ type Props = {
   requirements: AdmissionRequirementSnapshot;
 };
 
+const DEFAULT_VISIBLE_KEY_REQUIREMENTS = 5;
+
 export default function RequirementsSnapshot({
   dictionary,
   requirements,
 }: Props) {
-  const hasGeneralRequirements = requirements.generalRequirements.length > 0;
+  const [showAllRequirements, setShowAllRequirements] = useState(false);
+  const visibleRequirements = requirements.requirements.slice(
+    0,
+    DEFAULT_VISIBLE_KEY_REQUIREMENTS,
+  );
+  const hiddenRequirements = requirements.requirements.slice(
+    DEFAULT_VISIBLE_KEY_REQUIREMENTS,
+  );
+
+  const displayedRequirementCount = showAllRequirements
+    ? requirements.requirements.length
+    : visibleRequirements.length;
 
   return (
     <section className="space-y-4">
-      <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">
-        {dictionary.requirementsSnapshot}
-      </h3>
-      <div className="rounded-3xl border border-stone-200/80 bg-white/80 px-5 py-5 shadow-sm shadow-stone-200/40">
-        <p className="text-base font-semibold text-slate-900">
-          {dictionary.keyRequirements}
-        </p>
-        <div className="mt-4 space-y-3">
-          {requirements.keyRequirements.map((requirement, index) => (
-            <TooltipProvider key={`key-${requirement.typeSlug}-${index}`}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      className="flex w-full items-start gap-3 rounded-2xl border border-stone-200/70 bg-stone-50/80 px-3 py-3 text-left transition-colors hover:border-stone-300/90 hover:bg-white/90"
-                      type="button"
-                    >
-                      <span className="mt-0.5 text-sm font-semibold text-emerald-700">
-                        ✓
-                      </span>
-                      <p className="text-sm text-slate-700">
-                        {requirement.summary}
-                      </p>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-2xl text-left">
-                    {requirement.fullText}
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          ))}
-        </div>
-
-        {hasGeneralRequirements ? (
-          <Accordion type="single" collapsible className="mt-5">
-            <AccordionItem className="border-none" value="general-requirements">
-              <AccordionTrigger className="py-0 text-sm font-semibold uppercase tracking-[0.14em] text-slate-500 hover:text-slate-700">
-                {dictionary.showGeneralRequirements}
-              </AccordionTrigger>
-              <AccordionContent className="pt-4">
-                <div className="space-y-3">
-                  <p className="text-base font-semibold text-slate-900">
-                    {dictionary.generalRequirements}
-                  </p>
-                  {requirements.generalRequirements.map((requirement, index) => (
-                    <TooltipProvider
-                      key={`general-${requirement.typeSlug}-${index}`}
-                    >
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            className="flex w-full items-start gap-3 rounded-2xl border border-stone-200/70 bg-stone-50/80 px-3 py-3 text-left transition-colors hover:border-stone-300/90 hover:bg-white/90"
-                            type="button"
-                          >
-                            <span className="mt-0.5 text-sm font-semibold text-slate-500">
-                              ✓
-                            </span>
-                            <p className="text-sm text-slate-700">
-                              {requirement.summary}
-                            </p>
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-2xl text-left">
-                          {requirement.fullText}
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  ))}
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        ) : null}
+      <SectionHeading
+        title={dictionary.requirementsSnapshot}
+        countLabel={`(${displayedRequirementCount}/${requirements.requirements.length})`}
+      />
+      <div className="space-y-3">
+        {visibleRequirements.map((requirement, index) =>
+          renderRequirementItem("requirements", requirement, index),
+        )}
       </div>
+
+      {hiddenRequirements.length > 0 ? (
+        <ShowMoreAccordion
+          value="more-requirements"
+          label={dictionary.showMoreRequirements}
+          onToggle={() => {
+            setShowAllRequirements((current) => !current);
+          }}
+        >
+          <div className="space-y-3">
+            {hiddenRequirements.map((requirement, index) =>
+              renderRequirementItem("more-requirements", requirement, index),
+            )}
+          </div>
+        </ShowMoreAccordion>
+      ) : null}
     </section>
   );
+
+  function renderRequirementItem(
+    group: string,
+    requirement: AdmissionRequirementSnapshot["requirements"][number],
+    index: number,
+  ) {
+    return (
+      <TooltipProvider key={`${group}-${requirement.typeSlug}-${index}`}>
+        <Tooltip>
+          <TooltipTrigger className="w-full text-left transition-colors hover:[&_div]:border-stone-300/90 hover:[&_div]:bg-white/90">
+            <ListItemCard
+              icon={
+                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-emerald-200/80 bg-emerald-50 text-emerald-700">
+                  ✓
+                </span>
+              }
+              contentClassName="pt-1"
+            >
+              <span className="text-sm font-medium text-slate-700">
+                {requirement.summary}
+              </span>
+            </ListItemCard>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-2xl text-left">
+            {requirement.fullText}
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
 }

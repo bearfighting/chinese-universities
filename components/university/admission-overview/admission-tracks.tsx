@@ -1,4 +1,8 @@
 import type { AppDictionary } from "@/lib/i18n/dictionaries";
+import {
+  formatAdmissionCycleLabel,
+  formatAdmissionIntakeLabel,
+} from "@/lib/universities/format-admission-cycle-label";
 import type { AdmissionTrackGroup } from "@/lib/universities/university-admission-summary.types";
 
 type Props = {
@@ -33,11 +37,16 @@ export default function AdmissionTracks({ dictionary, groups }: Props) {
                   className="grid gap-2 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_8rem] sm:items-center"
                 >
                   <p className="text-sm font-medium text-slate-800">
-                    {cycle.cycleLabel}
+                    {formatAdmissionCycleLabel(
+                      cycle.cycleLabel,
+                      cycle.admissionYear,
+                    )}
                   </p>
-                  <p className="text-sm text-slate-500 sm:text-right">
-                    {formatIntakeLabel(cycle.admissionYear, cycle.intakeTerm)}
-                  </p>
+                  {formatAdmissionIntakeLabel(cycle.intakeTerm) ? (
+                    <p className="text-sm text-slate-500 sm:text-right">
+                      {formatAdmissionIntakeLabel(cycle.intakeTerm)}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -46,12 +55,4 @@ export default function AdmissionTracks({ dictionary, groups }: Props) {
       </div>
     </section>
   );
-}
-
-function formatIntakeLabel(admissionYear: number, intakeTerm: string | null) {
-  if (!intakeTerm) {
-    return String(admissionYear);
-  }
-
-  return `${intakeTerm} ${admissionYear}`;
 }

@@ -25,11 +25,7 @@ export default function UniversityDetailPreview({
     <main className="flex-1 bg-background">
       <UniversityDetailHero data={hero} locale={locale} />
       <UniversityDetailAboutSection data={about} />
-      <AdmissionOverview
-        data={admissionSummary}
-        locale={locale}
-        website={hero.website}
-      />
+      <AdmissionOverview data={admissionSummary} locale={locale} />
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import Navbar from "@/components/navbar";
+import SiteFooter from "@/components/site/site-footer";
 import HtmlLangSync from "@/components/site/html-lang-sync";
 import SiteBreadcrumbs from "@/components/site/site-breadcrumbs";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ export default function RootLayout({
         <Navbar />
         <SiteBreadcrumbs />
         {children}
+        <SiteFooter />
       </body>
     </html>
   );
